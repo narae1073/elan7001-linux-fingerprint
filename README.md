@@ -157,6 +157,18 @@ The custom library is built against libfprint 1.94.100. If the distribution's
 `fprintd` uses a different libfprint ABI, rebuild from a matching source
 version instead of using this exact tree.
 
+## Limitations
+
+This project provides local PAM authentication only (login, sudo, lock screen).
+It does **not** turn the fingerprint sensor into a FIDO2/WebAuthn platform
+authenticator. Browsers such as Firefox require a FIDO2 security key or an
+OS-level platform authenticator for WebAuthn/passkeys; `fprintd` is not one.
+The ELAN7001 sensor is an SPI device, not a FIDO HID device, and will not appear
+in `fido2-token -L`.
+
+For WebAuthn/passkey logins, use an external FIDO2 security key (USB/NFC) or a
+supported platform authenticator.
+
 ## Rollback
 
 ```bash
