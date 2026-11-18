@@ -39,8 +39,12 @@ ASUS VivoBook X421EA / X413EA, CachyOS/Arch, KDE Plasma 6.8.
   [Service]
   Environment=LD_LIBRARY_PATH=/opt/elan3128/lib
   ```
-- `/etc/pam.d/plasmalogin`: local override that tries fingerprint three times,
-  5 seconds each, before falling back to the password stack.
+- `/etc/pam.d/sudo`: password first; an empty password falls through to
+  fingerprint.
+- `/etc/pam.d/plasmalogin.disabled`: saved login-fingerprint override. The
+  active login stack is the stock password-only
+  `/usr/lib/pam.d/plasmalogin` while waiting for Plasma Login Manager
+  parallel authentication.
 
 The system `/usr/lib/libfprint-2.so.2.0.0` is not modified. Only `fprintd`
 loads the patched library.
@@ -58,27 +62,30 @@ fprintd-verify -f right-index-finger "$USER"
 fprintd-list "$USER"
 ```
 
-- **sudo**: `/etc/pam.d/sudo` already contains a `pam_fprintd.so` line
-  (`chwd-fprintd`), so sudo accepts a fingerprint.
+- **sudo**: `/etc/pam.d/sudo` checks the password first; press Enter on an
+  empty password prompt to fall back to fingerprint.
 - **KDE lock screen**: kscreenlocker uses its `kde-fingerprint` PAM stack. A
   slow swipe unlocks the screen; no prompt is necessarily shown before the
   swipe.
 - **KDE Settings -> Users -> Fingerprint**: enrollment works again after the
   fixes above.
-- **Plasma Login Manager**: `/etc/pam.d/plasmalogin` tries fingerprint three
-  times for 5 seconds each (15 seconds total), then falls back to password.
-  Plasma Login Manager 6.8 starts PAM only after the login form is submitted,
-  so press Enter on the empty password field once and then swipe. This is a
-  greeter limitation, not a configuration error. kscreenlocker does not have
-  this limitation because it starts `kde-fingerprint` in parallel.
+- **Plasma Login Manager**: password-only for now. Plasma Login Manager 6.8
+  cannot run password and fingerprint authentication in parallel. If a
+  fingerprint attempt has started, a password typed during that attempt is
+  ignored (`Existing authentication ongoing, aborting`), and PAM does not
+  re-run `pam_unix`. The previous login fingerprint override is saved as
+  `/etc/pam.d/plasmalogin.disabled`; the stock password-only stack is active.
+  Fingerprint remains available on the KDE lock screen and for sudo. Revisit
+  when KDE's parallel authentication work lands (upstream merge request !185).
 
 ## Test results
 
 - SIGFM enrollment: 7/7 stages.
 - Verification: `verify-match` with scores 47622 and 3369 against threshold 100.
-- sudo: fingerprint authentication succeeded.
+- sudo: password-first stack with fingerprint fallback configured.
 - Lock screen: swipe unlock succeeded.
-- Plasma Login Manager: PAM test succeeded; press Enter, then swipe.
+- Plasma Login Manager: password-only until the parallel authentication
+  support lands upstream.
 
 ## Rebuild
 
@@ -169,10 +176,25 @@ in `fido2-token -L`.
 For WebAuthn/passkey logins, use an external FIDO2 security key (USB/NFC) or a
 supported platform authenticator.
 
+### Plasma Login Manager 6.8
+
+Plasma Login Manager 6.8 starts one serialized PAM transaction for the login
+form. It does not run password and fingerprint authentication in parallel.
+If fingerprint authentication has started, a password typed during that
+attempt is discarded and the greeter logs `Existing authentication ongoing,
+aborting`. Password-first PAM works only when no fingerprint attempt has
+started, because `pam_unix` is not re-run later in the same transaction.
+
+For this reason the login screen is currently password-only. The saved
+override is `/etc/pam.d/plasmalogin.disabled`. Fingerprint authentication
+remains enabled for the KDE lock screen (`kde-fingerprint`) and for sudo.
+The upstream parallel authentication work is tracked in Plasma Login Manager
+merge request !185; re-test after the next Plasma release.
+
 ## Rollback
 
 ```bash
-sudo rm -f /etc/pam.d/plasmalogin       # disable fingerprint at the login screen
+sudo rm -f /etc/pam.d/plasmalogin.disabled  # remove the saved login fingerprint override
 sudo rm -f /etc/systemd/system/fprintd.service.d/90-elan3128.conf
 sudo systemctl daemon-reload
 sudo systemctl restart fprintd
