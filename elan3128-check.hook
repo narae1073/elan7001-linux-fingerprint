@@ -1,0 +1,13 @@
+# Warn when a package update leaves /opt/elan3128 linked to a missing library
+# (for example an OpenCV soname bump), which stops fprintd from starting.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/lib*.so*
+
+[Action]
+Description = Checking the ELAN7001 fingerprint library...
+When = PostTransaction
+Exec = /bin/sh -c 'if ldd /opt/elan3128/lib/libfprint-2.so.2 2>&1 | grep "not found"; then echo "==> WARNING: fingerprint login is broken until libfprint is rebuilt: run build.sh from elan7001-linux-fingerprint"; fi'

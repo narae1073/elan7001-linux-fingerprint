@@ -39,6 +39,8 @@ ASUS VivoBook X421EA / X413EA, CachyOS/Arch, KDE Plasma 6.8.
   [Service]
   Environment=LD_LIBRARY_PATH=/opt/elan3128/lib
   ```
+- `/etc/pacman.d/hooks/elan3128-check.hook` (Arch/CachyOS only, installed by
+  `build.sh`): warns after a package update that breaks the patched library.
 - `/etc/pam.d/sudo`: password first; an empty password falls through to
   fingerprint.
 - `/etc/pam.d/plasmalogin.disabled`: saved login-fingerprint override. The
@@ -113,7 +115,8 @@ sudo ninja -C build install
 sudo systemctl restart fprintd
 ```
 
-Alternatively, run `./build.sh`.
+Alternatively, run `./build.sh`. Use `./build.sh --no-install` to check that the
+library still builds without changing the system.
 
 ### Other distributions
 
@@ -198,6 +201,7 @@ sudo rm -f /etc/pam.d/plasmalogin.disabled  # remove the saved login fingerprint
 sudo rm -f /etc/systemd/system/fprintd.service.d/90-elan3128.conf
 sudo systemctl daemon-reload
 sudo systemctl restart fprintd
+sudo rm -f /etc/pacman.d/hooks/elan3128-check.hook
 sudo rm -rf /opt/elan3128
 ```
 
@@ -212,6 +216,15 @@ fprintd-delete "$USER" -f right-index-finger
 ## Notes
 
 - If a `fprintd` or `libfprint` update changes the ABI, rebuild `/opt/elan3128`.
+- The library links against OpenCV, whose soname changes with minor releases, so
+  an OpenCV update can stop `fprintd` from starting. For example, after OpenCV
+  5.0 -> 5.1 the journal shows `libopencv_features.so.500: cannot open shared
+  object file`. Run `./build.sh` to relink; enrolled fingers are not deleted.
+  On Arch/CachyOS the pacman hook prints a warning when this happens. To check
+  manually (no output means OK):
+  ```bash
+  ldd /opt/elan3128/lib/libfprint-2.so.2 | grep 'not found'
+  ```
 - After a kernel or `spidev` update, verify that
   `cat /sys/module/spidev/parameters/bufsiz` returns `32768`.
 - A short or fast swipe can produce `enroll-swipe-too-short`; swipe slowly
