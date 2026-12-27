@@ -78,7 +78,8 @@ fprintd-list "$USER"
   re-run `pam_unix`. The previous login fingerprint override is saved as
   `/etc/pam.d/plasmalogin.disabled`; the stock password-only stack is active.
   Fingerprint remains available on the KDE lock screen and for sudo. Revisit
-  when KDE's parallel authentication work lands (upstream merge request !185).
+  when a release includes KDE's parallel authentication work (upstream merge
+  request !185); see [Limitations](#plasma-login-manager-68).
 
 ## Test results
 
@@ -191,8 +192,16 @@ started, because `pam_unix` is not re-run later in the same transaction.
 For this reason the login screen is currently password-only. The saved
 override is `/etc/pam.d/plasmalogin.disabled`. Fingerprint authentication
 remains enabled for the KDE lock screen (`kde-fingerprint`) and for sudo.
+
 The upstream parallel authentication work is tracked in Plasma Login Manager
-merge request !185; re-test after the next Plasma release.
+[merge request !185](https://invent.kde.org/plasma/plasma-login-manager/-/merge_requests/185).
+As of 2026-12-27 it is still open and not part of any release, including 6.8.4.
+Re-test when a release includes it, not after every Plasma update.
+
+As currently proposed, !185 runs fingerprint authentication through its own
+`plasmalogin-fingerprint` PAM service. Do not restore
+`/etc/pam.d/plasmalogin.disabled` at that point: it would put `pam_fprintd` back
+into the password stack and could bring the serialized-auth problem back.
 
 ## Rollback
 
